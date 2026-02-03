@@ -1,0 +1,285 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id       Int       @id @default(autoincrement()) // Primary key สำหรับบทบาท
+  name     String    @unique // เช่น "admin", "employee", "buyer"
+  accounts Account[] // ความสัมพันธ์กับบัญชีผู้ใช้ (1 บทบาท มีได้หลายบัญชี)
+}
+
+model Account {
+  id        Int       @id @default(autoincrement()) // Primary key สำหรับบัญชีผู้ใช้
+  firstname String    @db.VarChar(50) // ชื่อจริงของผู้ใช้
+  lastname  String    @db.VarChar(50) // นามสกุลของผู้ใช้
+  phone     String    @unique // เบอร์โทรศัพท์ที่ไม่ซ้ำกัน
+  username  String    @unique @db.VarChar(50) // ชื่อผู้ใช้ที่ไม่ซ้ำกัน
+  password  String    @db.VarChar(100) // รหัสผ่านที่เข้ารหัส
+  roleId    Int // รหัสบทบาทของผู้ใช้ (Foreign Key)
+  role      Role      @relation(fields: [roleId], references: [id]) // เชื่อมกับบทบาท
+  addresses Address[] // ความสัมพันธ์กับที่อยู่ (1 บัญชี มีได้หลายที่อยู่)
+  carts     Cart[] // ความสัมพันธ์กับตะกร้า (1 บัญชี มีได้หลายตะกร้า)
+  reviews   Review[] // ความสัมพันธ์กับรีวิว (1 บัญชี มีได้หลายรีวิว)
+
+  orders         Order[] // Orders placed by the account
+  deliveryOrders Order[] @relation("DeliveryEmployee") // พนักงานที่นำส่ง (1 บัญชี มีได้หลายออเดอร์ที่เป็นพนักงานนำส่ง)
+
+  Favorite Favorite[]
+}
+
+model Province {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  districts District[]
+  addresses Address[]
+}
+
+model District {
+  id           Int           @id @default(autoincrement()) // Primary key ของเขต
+  name         String // ชื่อเขต
+  provinceId   Int // รหัสจังหวัดที่เขตนี้อยู่
+  province     Province      @relation(fields: [provinceId], references: [id]) // ความสัมพันธ์กับจังหวัด
+  subdistricts Subdistrict[] // ความสัมพันธ์กับตำบล (1 เขต มีได้หลายตำบล)
+  addresses    Address[] // ความสัมพันธ์กับที่อยู่ (1 เขต มีได้หลายที่อยู่)
+}
+
+model Subdistrict {
+  id         Int       @id @default(autoincrement()) // Primary key ของตำบล
+  name       String // ชื่อตำบล
+  districtId Int // รหัสเขตที่ตำบลนี้อยู่
+  district   District  @relation(fields: [districtId], references: [id]) // ความสัมพันธ์กับเขต
+  addresses  Address[] // ความสัมพันธ์กับที่อยู่ (1 ตำบล มีได้หลายที่อยู่)
+}
+
+model Address {
+  id            Int     @id @default(autoincrement()) // Primary key ของที่อยู่
+  accountId     Int // รหัสบัญชีผู้ใช้ที่ที่อยู่นี้เกี่ยวข้อง
+  fullName      String  @db.VarChar(100) // ชื่อเต็มของผู้รับ
+  phone         String  @db.VarChar(15) // เบอร์โทรศัพท์
+  address       String  @db.Text // รายละเอียดที่อยู่
+  provinceId    Int // รหัสจังหวัดที่ที่อยู่นี้อยู่
+  districtId    Int // รหัสเขตที่ที่อยู่นี้อยู่
+  subdistrictId Int // รหัสตำบลที่ที่อยู่นี้อยู่
+  isDefault     Boolean @default(false) // ใช้สำหรับระบุว่าที่อยู่นี้เป็นที่อยู่เริ่มต้นหรือไม่
+
+  account     Account     @relation(fields: [accountId], references: [id]) // ความสัมพันธ์กับบัญชีผู้ใช้
+  province    Province    @relation(fields: [provinceId], references: [id]) // ความสัมพันธ์กับจังหวัด
+  district    District    @relation(fields: [districtId], references: [id]) // ความสัมพันธ์กับเขต
+  subdistrict Subdistrict @relation(fields: [subdistrictId], references: [id]) // ความสัมพันธ์กับตำบล
+
+  Order Order[]
+}
+
+model Category {
+  id       Int       @id @default(autoincrement()) // Primary key ของหมวดหมู่
+  name     String    @unique // ชื่อหมวดหมู่ (ห้ามซ้ำ)
+  products Product[] // สินค้าในหมวดหมู่นี้ (1 ต่อหลาย)
+}
+
+model ProductStatus {
+  id       Int       @id @default(autoincrement()) // Primary key ของสถานะสินค้า
+  name     String    @unique // เช่น "new", "bestseller", "sale", "recommend"
+  label    String // ชื่อแสดงผล เช่น "สินค้าใหม่", "สินค้าขายดี", "สินค้าลดราคา", "สินค้าแนะนำ"
+  products Product[] // ความสัมพันธ์กับสินค้า (1 สถานะ มีได้หลายสินค้า)
+}
+
+model Product {
+  id          Int    @id @default(autoincrement()) // Primary key ของสินค้า
+  name        String @unique // ชื่อสินค้าที่ไม่ซ้ำกัน
+  description String @db.Text // รายละเอียดสินค้า
+  price       Float // ราคาขายปกติ
+  cost        Float // ต้นทุนสินค้า
+  salePrice   Float? // ราคาที่ลด (ถ้ามี)
+  categoryId  Int // รหัสหมวดหมู่ที่สินค้านี้อยู่
+  stock       Int    @default(0) // จำนวนสินค้าที่มีในสต็อก
+  sold        Int    @default(0) // จำนวนที่ขายไปแล้ว
+  size        String // ขนาดของสินค้า เช่น "70x70x120"
+  statusId    Int? // รหัสสถานะของสินค้า (อาจจะไม่มีได้ เช่น สินค้าใหม่)
+
+  status    ProductStatus?  @relation(fields: [statusId], references: [id])
+  category  Category        @relation(fields: [categoryId], references: [id])
+  images    ProductImage[]
+  options   ProductOption[]
+  cartItems CartItem[]
+  reviews   Review[]
+  OrderItem OrderItem[]
+
+  Favorite Favorite[]
+}
+
+model ProductImage {
+  id        Int    @id @default(autoincrement()) // Primary key ของรูปภาพ
+  productId Int // รหัสสินค้าที่รูปภาพนี้เกี่ยวข้อง
+  url       String // ลิงก์ของรูปภาพ
+
+  product Product @relation(fields: [productId], references: [id]) // ความสัมพันธ์กับสินค้า
+}
+
+enum OptionType {
+  COLOR // สี
+  SIZE // ขนาด
+}
+
+model ProductOption {
+  id        Int        @id @default(autoincrement()) // Primary key
+  productId Int // สินค้าที่มีตัวเลือกนี้
+  type      OptionType // ประเภทของตัวเลือก (สี/ขนาด)
+  value     String // ค่าของตัวเลือก เช่น "แดง", "XL"
+  stock     Int        @default(0) // เพิ่ม field นี้สำหรับเก็บ stock แยกแต่ละ option
+
+  product        Product          @relation(fields: [productId], references: [id]) // ความสัมพันธ์กับสินค้า
+  CartItemOption CartItemOption[] // ความสัมพันธ์กับ CartItemOption (ใช้ตอนหยิบใส่ตะกร้า)
+
+  OrderItemOption OrderItemOption[]
+}
+
+model Cart {
+  id        Int      @id @default(autoincrement()) // Primary key ของตะกร้า
+  accountId Int // เจ้าของตะกร้า
+  createdAt DateTime @default(now()) // วันที่สร้างตะกร้า
+
+  account Account    @relation(fields: [accountId], references: [id]) // ความสัมพันธ์กับผู้ใช้
+  items   CartItem[] // รายการสินค้าที่อยู่ในตะกร้านี้
+}
+
+model CartItem {
+  id        Int @id @default(autoincrement()) // Primary key ของสินค้าที่อยู่ในตะกร้า
+  cartId    Int // รหัสตะกร้าที่สินค้าอยู่
+  productId Int // รหัสสินค้าที่เลือก
+  quantity  Int @default(1) // จำนวนที่เลือก
+
+  cart    Cart             @relation(fields: [cartId], references: [id]) // ความสัมพันธ์กับตะกร้า
+  product Product          @relation(fields: [productId], references: [id]) // ความสัมพันธ์กับสินค้า
+  options CartItemOption[] // ตัวเลือกเพิ่มเติม (เช่น สี, ขนาด)
+}
+
+model CartItemOption {
+  id              Int @id @default(autoincrement()) // Primary key
+  cartItemId      Int // รหัสสินค้าที่อยู่ในตะกร้า
+  productOptionId Int // รหัสตัวเลือกสินค้า (size, color)
+
+  cartItem      CartItem      @relation(fields: [cartItemId], references: [id]) // ความสัมพันธ์กับรายการสินค้า
+  productOption ProductOption @relation(fields: [productOptionId], references: [id]) // ความสัมพันธ์กับตัวเลือก
+}
+
+model Review {
+  id        Int      @id @default(autoincrement()) // Primary key ของรีวิว
+  productId Int // รหัสสินค้าที่รีวิว
+  accountId Int // รหัสผู้ใช้ที่รีวิว
+  orderId   Int  // รหัสออเดอร์ที่รีวิว
+  productOptionId Int // รหัสตัวเลือกสินค้าที่รีวิว
+  rating    Int // คะแนน (1-5)
+  comment   String?  @db.Text // ความคิดเห็น (ไม่บังคับ)
+  createdAt DateTime @default(now()) // วันที่รีวิว
+  anonymous Boolean @default(false) // ถ้าตั้งเป็น true จะไม่แสดงชื่อผู้รีวิว
+
+  product Product @relation(fields: [productId], references: [id]) // ความสัมพันธ์กับสินค้า
+  account Account @relation(fields: [accountId], references: [id]) // ความสัมพันธ์กับผู้รีวิว
+}
+
+model Order {
+  id            Int         @id @default(autoincrement()) // Primary key ของออเดอร์
+  accountId     Int // รหัสบัญชีผู้ใช้ที่ทำการสั่งซื้อ
+  addressId     Int // รหัสที่อยู่ที่ใช้ในการจัดส่ง
+  statusId      Int // รหัสสถานะของออเดอร์
+  totalPrice    Float // ราคารวมของออเดอร์
+  shippingPrice Float       @default(0) // ค่าจัดส่ง (ถ้ามี)
+  paymentTypeId Int
+  paymentType   PaymentType @relation(fields: [paymentTypeId], references: [id])
+  qrCodeId      Int? // FK ไปยัง QrCode (ถ้ามี)
+  createdAt     DateTime    @default(now()) // วันที่สร้างออเดอร์
+  updatedAt     DateTime    @updatedAt // วันที่มีการอัปเดตล่าสุด
+
+  // เพิ่มฟิลด์นี้เพื่อเก็บข้อมูลพนักงานที่นำส่ง (nullable)
+  deliveryEmployeeId Int?
+  deliveryEmployee   Account? @relation("DeliveryEmployee", fields: [deliveryEmployeeId], references: [id])
+
+  account Account     @relation(fields: [accountId], references: [id])
+  address Address     @relation(fields: [addressId], references: [id])
+  status  OrderStatus @relation(fields: [statusId], references: [id])
+  items   OrderItem[]
+  qrCode  QrCode?     @relation(fields: [qrCodeId], references: [id])
+  slips   Slip[] // ความสัมพันธ์กับสลิปของลูกค้า (1 ออเดอร์ มีได้หลายสลิป)
+  Receipt Receipt[]
+}
+
+model QrCode {
+  id          Int     @id @default(autoincrement())
+  accountName String // ชื่อบัญชี
+  bankName    String // ชื่อธนาคาร
+  imageUrl    String // ลิงก์รูป Qr code
+  orders      Order[]
+}
+
+model Slip {
+  id         Int      @id @default(autoincrement())
+  orderId    Int // FK ไปยัง Order
+  imageUrl   String // ลิงก์รูปสลิปที่ลูกค้าอัปโหลด
+  uploadedAt DateTime @default(now()) // เวลาที่อัปโหลด
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model OrderStatus {
+  id     Int     @id @default(autoincrement()) // Primary key ของสถานะออเดอร์
+  name   String  @unique // เช่น "pending", "verifying", "preparing", "shipping", "completed", "canceled"
+  label  String // เช่น "รอชำระเงิน", "อยู่ระหว่างตรวจสอบ", "กำลังเตรียมสินค้า", "กำลังนำส่ง", "นำส่งสำเร็จ", "ยกเลิก"
+  orders Order[] // ความสัมพันธ์กับออเดอร์ (1 สถานะ มีได้หลายออเดอร์)
+}
+
+model OrderItem {
+  id        Int   @id @default(autoincrement()) // Primary key ของรายการสินค้าในออเดอร์
+  orderId   Int // รหัสออเดอร์ที่รายการนี้อยู่
+  productId Int // รหัสสินค้าที่สั่งซื้อ
+  quantity  Int   @default(1) // จำนวนที่สั่งซื้อ
+  price     Float // ราคาต่อหน่วยของสินค้า ณ เวลาที่สั่งซื้อ
+
+  order   Order   @relation(fields: [orderId], references: [id]) // ความสัมพันธ์กับออเดอร์
+  product Product @relation(fields: [productId], references: [id]) // ความสัมพันธ์กับสินค้า
+
+  OrderItemOption OrderItemOption[]
+}
+
+model OrderItemOption {
+  id              Int @id @default(autoincrement())
+  orderItemId     Int
+  productOptionId Int
+
+  orderItem      OrderItem      @relation(fields: [orderItemId], references: [id])
+  productOption  ProductOption  @relation(fields: [productOptionId], references: [id])
+}
+
+model PaymentType {
+  id     Int     @id @default(autoincrement()) // Primary key ของประเภทการชำระเงิน
+  name   String  @unique // เช่น "COD", "QR"
+  label  String // เช่น "เก็บเงินปลายทาง", "โอนผ่าน Qr code"
+  orders Order[] // ความสัมพันธ์กับออเดอร์ (1 ประเภท มีได้หลายออเดอร์)
+}
+
+model Receipt {
+  id       Int      @id @default(autoincrement()) // Primary key ของใบเสร็จ
+  orderId  Int // อ้างถึง Order
+  number   String   @unique // เลขที่ใบเสร็จ
+  fileUrl  String // ลิงก์ไฟล์ใบเสร็จ (PDF/JPG)
+  issuedAt DateTime @default(now()) // วันที่ออกใบเสร็จ
+
+  order Order @relation(fields: [orderId], references: [id]) // ความสัมพันธ์กับออเดอร์
+}
+
+model Favorite {
+  id        Int      @id @default(autoincrement()) // Primary key ของรายการโปรด
+  accountId Int // รหัสผู้ใช้ที่เพิ่มสินค้าเป็นรายการโปรด
+  productId Int // รหัสสินค้าที่ชื่นชอบ
+  createdAt DateTime @default(now()) // วันที่เพิ่มเข้ารายการโปรด
+
+  account Account @relation(fields: [accountId], references: [id]) // ความสัมพันธ์กับผู้ใช้
+  product Product @relation(fields: [productId], references: [id]) // ความสัมพันธ์กับสินค้า
+
+  @@unique([accountId, productId]) // ป้องกันการเพิ่มสินค้าชิ้นเดิมซ้ำ
+}
+
